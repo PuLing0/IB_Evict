@@ -71,7 +71,8 @@ class CapKVCluster:
 
         mu_q = query.mean(dim=2)
         dot = torch.einsum("bhsd,bhd->bhs", key, mu_q)
-        weights = torch.exp(torch.clamp(dot * self.tau, min=-60.0, max=60.0))
+        weights = torch.exp(torch.clamp(dot * self.tau, min=-30.0, max=30.0))
+        weights = weights / (weights.amax(dim=-1, keepdim=True) + 1e-12)
 
         if attention_mask is not None:
             key_mask = _extract_key_mask(attention_mask, key_states.shape[-2])
@@ -83,7 +84,7 @@ class CapKVCluster:
         info_matrix = torch.einsum("bhsd,bhse->bhde", weighted_value, value)
         info_matrix = info_matrix + (1.0 + self.eps) * eye.view(1, 1, value.shape[-1], value.shape[-1])
 
-        solved = torch.linalg.solve(info_matrix, value.transpose(-1, -2)).transpose(-1, -2)
+        solved = _solve_info_matrix(info_matrix, value.transpose(-1, -2)).transpose(-1, -2)
         leverage = torch.einsum("bhsd,bhsd->bhs", solved, value)
         scores = weights * leverage
 
@@ -109,3 +110,13 @@ def _extract_key_mask(attention_mask: torch.Tensor, seq_len: int) -> torch.Tenso
         return torch.isfinite(last_query_mask) & (last_query_mask >= 0)
 
     return None
+
+
+def _solve_info_matrix(info_matrix: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+    solved, info = torch.linalg.solve_ex(info_matrix, rhs)
+    if torch.count_nonzero(info).item() == 0:
+        return solved
+
+    fallback = torch.matmul(torch.linalg.pinv(info_matrix), rhs)
+    failed = info.ne(0).view(*info.shape, 1, 1)
+    return torch.where(failed, fallback, solved)

@@ -1,6 +1,6 @@
 import torch
 
-from ib_evict.capkv import CapKVCluster
+from ib_evict.capkv import CapKVCluster, _solve_info_matrix
 
 
 def test_capkv_no_compression_when_short():
@@ -77,3 +77,13 @@ def test_capkv_repeats_kv_heads_when_query_has_more_heads():
 
     assert key_out.shape == (1, 2, 2, 8)
     assert value_out.shape == (1, 2, 2, 8)
+
+
+def test_capkv_solver_falls_back_for_singular_matrix():
+    info_matrix = torch.zeros(1, 1, 2, 2)
+    rhs = torch.eye(2).reshape(1, 1, 2, 2)
+
+    solved = _solve_info_matrix(info_matrix, rhs)
+
+    assert solved.shape == rhs.shape
+    assert not torch.isnan(solved).any()
