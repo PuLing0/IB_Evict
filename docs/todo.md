@@ -4,16 +4,12 @@
 
 ## TODO 1
 
-收集并阅读 KV Cache 优化领域的综述论文，了解该领域的技术分类体系和发展脉络。
+基于 KVCache-Factory 的思路，自己开发一个更轻量的项目，原生支持 Qwen3-8B，用于 IB-Evict 和 CapKV 的实验操作。
 
 ---
 
-## TODO 2
+## 已完成：
 
-评估 CapKV 论文的含金量，确认其作为 baseline 对比的合理性和论文质量。
-
----
-
-## TODO 3
-
-搭建 KVCache-Factory 环境，跑通 SnapKV 等 baseline 的 LongBench 测试。
+1. 收集并阅读 KV Cache 优化领域的综述论文
+2. 评估 CapKV 论文的含金量
+3. 搭建 KVCache-Factory 环境，跑通 SnapKV 等 baseline 的 LongBench 测试
