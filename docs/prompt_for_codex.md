@@ -48,3 +48,26 @@
 - **每完成一个步骤（代码编写或验证），立即 git commit**，commit message 写明步骤编号和内容（如 "step3: add CapKVCluster"），确保每一步都有可回溯的版本记录
 - **写测试代码时务必确保测试能真正验证代码完成度**：测试必须覆盖核心逻辑路径，不允许写形如 `assert True` 的空壳测试
 - **禁止为通过测试而写死返回值**：代码必须实现真实的算法逻辑，不得用硬编码、mock 或固定接口来应付测试。例如 CapKVCluster.update_kv() 必须实际执行 leverage score 计算和 top-K 选择，不能直接返回输入的切片
+
+## 验收
+
+全部步骤完成后，执行以下三条命令验证三种方法均能正常跑通。模型路径为本地已下载的 Qwen3-8B-Instruct：
+
+```bash
+# 模型路径
+MODEL=/mnt/sda/sijuzheng/models/qwen3_8b
+
+# 1. FullKV（无压缩 baseline）
+python run_longbench.py --method fullkv --model_path $MODEL --datasets qasper --max_capacity -1 --seed 42
+
+# 2. CapKV（baseline 复现）
+python run_longbench.py --method capkv --model_path $MODEL --datasets qasper --max_capacity 512 --seed 42
+
+# 3. IB-Evict（本工作提出的新方案）
+python run_longbench.py --method ibevict --model_path $MODEL --datasets qasper --max_capacity 512 --seed 42
+```
+
+**验收通过标准**：
+- 三条命令均无报错完成
+- CapKV 在 qasper 上的分数与 CapKV 论文 Table 1 中 Qwen3-8B 在对应压缩率下的分数基本一致
+- IB-Evict 的分数不低于 CapKV 同压缩率下的分数
