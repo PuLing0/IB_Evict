@@ -151,6 +151,7 @@ def make_prompt(tokenizer: Any, dataset: str, example: dict[str, Any], template:
         [{"role": "user", "content": prompt}],
         tokenize=False,
         add_generation_prompt=True,
+        enable_thinking=False,
     )
 
 
@@ -180,7 +181,7 @@ def run_dataset(
                 eos_token_id=build_eos_token_ids(tokenizer),
                 pad_token_id=tokenizer.pad_token_id,
             )
-        prediction = tokenizer.decode(output_ids[0, input_len:], skip_special_tokens=True)
+        prediction = strip_thinking(tokenizer.decode(output_ids[0, input_len:], skip_special_tokens=True))
         records.append(
             {
                 "prompt": prompt,
@@ -230,6 +231,12 @@ def build_eos_token_ids(tokenizer: Any) -> list[int] | int | None:
     if not eos_ids:
         return None
     return eos_ids if len(eos_ids) > 1 else eos_ids[0]
+
+
+def strip_thinking(prediction: str) -> str:
+    if "</think>" in prediction:
+        return prediction.split("</think>", 1)[1].lstrip()
+    return prediction
 
 
 def score_records(dataset: str, records: list[dict[str, Any]]) -> float:

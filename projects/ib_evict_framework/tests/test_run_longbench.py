@@ -9,6 +9,7 @@ from run_longbench import (
     make_prompt,
     parse_dataset_list,
     score_records,
+    strip_thinking,
     truncate_inputs,
     write_dataset_outputs,
 )
@@ -19,8 +20,10 @@ class FakeTokenizer:
     pad_token_id = 0
     model_max_length = 6
 
-    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True, enable_thinking=None):
         assert tokenize is False
+        assert add_generation_prompt is True
+        assert enable_thinking is False
         suffix = "<assistant>" if add_generation_prompt else ""
         return f"<user>{messages[0]['content']}{suffix}"
 
@@ -69,6 +72,10 @@ def test_truncate_inputs_keeps_prefix_and_suffix_tokens():
 
 def test_build_eos_token_ids_includes_im_end_when_available():
     assert build_eos_token_ids(FakeTokenizer()) == [2, 99]
+
+
+def test_strip_thinking_keeps_answer_after_reasoning_block():
+    assert strip_thinking("<think>\nreasoning\n</think>\n\nfinal answer") == "final answer"
 
 
 def test_score_records_uses_copied_longbench_scorer():
