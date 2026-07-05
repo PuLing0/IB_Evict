@@ -54,14 +54,16 @@ def _make_cluster(method: str, max_capacity_prompt: int, kwargs: dict[str, Any])
     if method == "capkv":
         return CapKVCluster(
             max_capacity_prompt=max_capacity_prompt,
-            tau=kwargs.get("tau", 5.0),
+            tau=kwargs.get("tau", 1.0),
             eps=kwargs.get("eps", 1e-6),
+            recent_window=kwargs.get("recent_window", 32),
         )
     if method == "ibevict":
         return IBEvictCluster(
             max_capacity_prompt=max_capacity_prompt,
             gamma=kwargs.get("gamma", 0.9),
-            alpha=kwargs.get("alpha", 0.7),
+            alpha=kwargs.get("alpha", 0.0),
+            recent_window=kwargs.get("recent_window", 32),
         )
     raise ValueError(f"Unsupported KV eviction method: {method}")
 
@@ -87,9 +89,6 @@ def _make_attention_forward(arch: str):
         cos, sin = position_embeddings
         query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
 
-        key_states = repeat_kv(key_states, getattr(self, "num_key_value_groups", 1))
-        value_states = repeat_kv(value_states, getattr(self, "num_key_value_groups", 1))
-
         cache = past_key_values if past_key_values is not None else past_key_value
         query_len = hidden_states.shape[-2]
         cache_len = _cache_seq_len(cache, getattr(self, "layer_idx", 0))
@@ -101,11 +100,14 @@ def _make_attention_forward(arch: str):
                     query_states,
                     value_states,
                     attention_mask,
-                    num_key_value_groups=1,
+                    num_key_value_groups=getattr(self, "num_key_value_groups", 1),
                 )
                 _update_cache(cache, cache_key_states, cache_value_states, self, kwargs)
             else:
                 key_states, value_states = _update_cache(cache, key_states, value_states, self, kwargs)
+
+        key_states = repeat_kv(key_states, getattr(self, "num_key_value_groups", 1))
+        value_states = repeat_kv(value_states, getattr(self, "num_key_value_groups", 1))
 
         causal_mask = _prepare_attention_mask(attention_mask, query_len, key_states.shape[-2])
         dropout_p = getattr(self, "attention_dropout", 0.0) if self.training else 0.0
@@ -209,7 +211,6 @@ def _get_attention_classes(arch: str) -> tuple[type, ...]:
     class_names = (
         f"{prefix}Attention",
         f"{prefix}SdpaAttention",
-        f"{prefix}FlashAttention2",
     )
     classes = tuple(getattr(module, name) for name in class_names if hasattr(module, name))
     if not classes:

@@ -27,7 +27,9 @@ def test_detect_arch_and_attention_classes_for_qwen3():
     model = make_tiny_qwen3()
 
     assert _detect_arch(model) == "qwen3"
-    assert any(cls.__name__ == "Qwen3Attention" for cls in _get_attention_classes("qwen3"))
+    class_names = {cls.__name__ for cls in _get_attention_classes("qwen3")}
+    assert "Qwen3Attention" in class_names
+    assert "Qwen3FlashAttention2" not in class_names
 
 
 def test_apply_patch_fullkv_keeps_cache_uncompressed():
@@ -55,6 +57,7 @@ def test_apply_patch_capkv_shrinks_prefill_cache():
     assert isinstance(attention.kv_cluster, CapKVCluster)
     assert outputs.logits.shape == (1, 10, model.config.vocab_size)
     assert outputs.past_key_values.get_seq_length(0) == 4
+    assert outputs.past_key_values.layers[0].keys.shape[1] == model.config.num_key_value_heads
 
 
 def test_apply_patch_ibevict_shrinks_prefill_cache():
@@ -69,6 +72,7 @@ def test_apply_patch_ibevict_shrinks_prefill_cache():
     assert isinstance(attention.kv_cluster, IBEvictCluster)
     assert outputs.logits.shape == (1, 10, model.config.vocab_size)
     assert outputs.past_key_values.get_seq_length(0) == 4
+    assert outputs.past_key_values.layers[0].keys.shape[1] == model.config.num_key_value_heads
 
 
 def test_generate_continues_after_prefill_cache_eviction():

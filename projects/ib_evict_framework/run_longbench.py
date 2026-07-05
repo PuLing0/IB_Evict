@@ -51,9 +51,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model_path", required=True)
     parser.add_argument("--datasets", default=",".join(DATASETS), help="comma-separated dataset names")
     parser.add_argument("--max_capacity", type=int, default=512)
-    parser.add_argument("--tau", type=float, default=5.0)
+    parser.add_argument("--tau", type=float, default=1.0)
     parser.add_argument("--gamma", type=float, default=0.9)
-    parser.add_argument("--alpha", type=float, default=0.7)
+    parser.add_argument("--alpha", type=float, default=0.0)
+    parser.add_argument("--recent_window", type=int, default=32)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output_dir", default=str(ROOT / "results"))
     parser.add_argument("--max_num_examples", type=int, default=None)
@@ -96,6 +97,7 @@ def main(argv: list[str] | None = None) -> dict[str, float]:
         tau=args.tau,
         gamma=args.gamma,
         alpha=args.alpha,
+        recent_window=args.recent_window,
     )
 
     run_dir = make_run_dir(args)

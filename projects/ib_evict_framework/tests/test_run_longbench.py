@@ -7,6 +7,7 @@ from run_longbench import (
     NO_CHAT_DATASETS,
     build_eos_token_ids,
     make_prompt,
+    parse_args,
     parse_dataset_list,
     score_records,
     strip_thinking,
@@ -44,6 +45,13 @@ def test_parse_dataset_list_rejects_unknown_dataset():
         assert "missing" in str(exc)
     else:
         raise AssertionError("parse_dataset_list should reject unknown datasets")
+
+
+def test_parse_args_uses_qwen3_stable_capkv_tau_default():
+    args = parse_args(["--method", "capkv", "--model_path", "/tmp/model", "--datasets", "qasper"])
+
+    assert args.tau == 1.0
+    assert args.alpha == 0.0
 
 
 def test_make_prompt_uses_chat_template_except_no_chat_datasets():

@@ -39,3 +39,30 @@ def sorted_topk_indices(scores: torch.Tensor, k: int) -> torch.Tensor:
     """Return top-k token indices sorted into original sequence order."""
     _, indices = torch.topk(scores, k=k, dim=-1)
     return torch.sort(indices, dim=-1).values
+
+
+def sorted_topk_with_recent_indices(scores: torch.Tensor, k: int, recent_window: int = 0) -> torch.Tensor:
+    """
+    Return top-k indices while force-keeping a recent suffix when budget allows.
+
+    LongBench prompts usually place the question and output instruction at the
+    end of the prompt. Keeping a small recent suffix matches the SnapKV-style
+    cache policy used by the reference project and prevents global top-k from
+    discarding that tail.
+    """
+    seq_len = scores.shape[-1]
+    if k >= seq_len:
+        base = torch.arange(seq_len, device=scores.device)
+        return base.view(1, 1, seq_len).expand(*scores.shape[:-1], seq_len)
+
+    recent = min(max(int(recent_window), 0), k)
+    if recent == 0 or k <= recent:
+        return sorted_topk_indices(scores, k)
+
+    prefix_len = seq_len - recent
+    score_budget = k - recent
+    prefix_indices = sorted_topk_indices(scores[..., :prefix_len], score_budget)
+
+    suffix = torch.arange(prefix_len, seq_len, device=scores.device)
+    suffix = suffix.view(1, 1, recent).expand(*scores.shape[:-1], recent)
+    return torch.cat([prefix_indices, suffix], dim=-1)
