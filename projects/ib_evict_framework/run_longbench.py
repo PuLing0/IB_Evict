@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _datetime
+import gc
 import json
 import random
 from pathlib import Path
@@ -182,6 +183,7 @@ def run_dataset(
                 pad_token_id=tokenizer.pad_token_id,
             )
         prediction = strip_thinking(tokenizer.decode(output_ids[0, input_len:], skip_special_tokens=True))
+        del output_ids
         records.append(
             {
                 "prompt": prompt,
@@ -196,6 +198,8 @@ def run_dataset(
                 "_id": example.get("_id"),
             }
         )
+        del tokenized
+        gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     return records
