@@ -64,12 +64,30 @@ def test_apply_patch_ibevict_shrinks_prefill_cache():
     model = make_tiny_qwen3(num_layers=1)
     input_ids = torch.randint(0, model.config.vocab_size, (1, 10))
 
-    apply_patch(model, "ibevict", max_capacity_prompt=4, gamma=0.8, alpha=0.5)
+    apply_patch(
+        model,
+        "ibevict",
+        max_capacity_prompt=4,
+        tau=1.3,
+        gamma=0.8,
+        alpha=0.5,
+        diversity_anchor_count=64,
+        structural_mode="query_top1",
+        selection_mode="value_nms",
+        rerank_anchor_count=32,
+        rerank_penalty=0.25,
+    )
     with torch.no_grad():
         outputs = model(input_ids, use_cache=True)
 
     attention = model.model.layers[0].self_attn
     assert isinstance(attention.kv_cluster, IBEvictCluster)
+    assert attention.kv_cluster.tau == 1.3
+    assert attention.kv_cluster.diversity_anchor_count == 64
+    assert attention.kv_cluster.structural_mode == "query_top1"
+    assert attention.kv_cluster.selection_mode == "value_nms"
+    assert attention.kv_cluster.rerank_anchor_count == 32
+    assert attention.kv_cluster.rerank_penalty == 0.25
     assert outputs.logits.shape == (1, 10, model.config.vocab_size)
     assert outputs.past_key_values.get_seq_length(0) == 4
     assert outputs.past_key_values.layers[0].keys.shape[1] == model.config.num_key_value_heads

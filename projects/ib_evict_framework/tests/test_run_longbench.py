@@ -47,11 +47,16 @@ def test_parse_dataset_list_rejects_unknown_dataset():
         raise AssertionError("parse_dataset_list should reject unknown datasets")
 
 
-def test_parse_args_uses_qwen3_stable_capkv_tau_default():
+def test_parse_args_uses_qwen3_stable_method_defaults():
     args = parse_args(["--method", "capkv", "--model_path", "/tmp/model", "--datasets", "qasper"])
 
     assert args.tau == 1.0
-    assert args.alpha == 0.0
+    assert args.alpha == 0.7
+    assert args.diversity_anchor_count == 512
+    assert args.structural_mode == "query_top1"
+    assert args.selection_mode == "topk"
+    assert args.rerank_anchor_count == 128
+    assert args.rerank_penalty == 0.2
 
 
 def test_make_prompt_uses_chat_template_except_no_chat_datasets():

@@ -53,8 +53,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max_capacity", type=int, default=512)
     parser.add_argument("--tau", type=float, default=1.0)
     parser.add_argument("--gamma", type=float, default=0.9)
-    parser.add_argument("--alpha", type=float, default=0.0)
+    parser.add_argument("--alpha", type=float, default=0.7)
     parser.add_argument("--recent_window", type=int, default=32)
+    parser.add_argument("--diversity_anchor_count", type=int, default=512)
+    parser.add_argument(
+        "--structural_mode",
+        choices=["key_norm", "value_cosine", "query_top1", "hybrid"],
+        default="query_top1",
+    )
+    parser.add_argument(
+        "--selection_mode",
+        choices=["topk", "value_nms", "leverage_rerank", "capkv_fusion", "capkv_boundary"],
+        default="topk",
+    )
+    parser.add_argument("--rerank_anchor_count", type=int, default=128)
+    parser.add_argument("--rerank_penalty", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output_dir", default=str(ROOT / "results"))
     parser.add_argument("--max_num_examples", type=int, default=None)
@@ -98,6 +111,11 @@ def main(argv: list[str] | None = None) -> dict[str, float]:
         gamma=args.gamma,
         alpha=args.alpha,
         recent_window=args.recent_window,
+        diversity_anchor_count=args.diversity_anchor_count,
+        structural_mode=args.structural_mode,
+        selection_mode=args.selection_mode,
+        rerank_anchor_count=args.rerank_anchor_count,
+        rerank_penalty=args.rerank_penalty,
     )
 
     run_dir = make_run_dir(args)

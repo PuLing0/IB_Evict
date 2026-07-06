@@ -31,6 +31,7 @@ def apply_patch(model: Any, method: str, max_capacity_prompt: int = -1, **kwargs
 
     arch = _detect_arch(model)
     forward = _make_attention_forward(arch)
+    layer_score_memory: dict[int, torch.Tensor] = {}
 
     for layer_idx, attention in enumerate(_iter_self_attn_modules(model)):
         if not hasattr(attention, "_ib_evict_original_forward"):
@@ -43,14 +44,20 @@ def apply_patch(model: Any, method: str, max_capacity_prompt: int = -1, **kwargs
             continue
 
         attention.layer_idx = getattr(attention, "layer_idx", layer_idx)
-        attention.kv_cluster = _make_cluster(method, max_capacity_prompt, kwargs)
+        attention.kv_cluster = _make_cluster(method, max_capacity_prompt, kwargs, layer_idx, layer_score_memory)
         attention.forward = types.MethodType(forward, attention)
 
     if hasattr(model.config, "_attn_implementation"):
         model.config._attn_implementation = "sdpa"
 
 
-def _make_cluster(method: str, max_capacity_prompt: int, kwargs: dict[str, Any]):
+def _make_cluster(
+    method: str,
+    max_capacity_prompt: int,
+    kwargs: dict[str, Any],
+    layer_idx: int | None = None,
+    layer_score_memory: dict[int, torch.Tensor] | None = None,
+):
     if method == "capkv":
         return CapKVCluster(
             max_capacity_prompt=max_capacity_prompt,
@@ -61,9 +68,17 @@ def _make_cluster(method: str, max_capacity_prompt: int, kwargs: dict[str, Any])
     if method == "ibevict":
         return IBEvictCluster(
             max_capacity_prompt=max_capacity_prompt,
+            tau=kwargs.get("tau", 1.0),
             gamma=kwargs.get("gamma", 0.9),
-            alpha=kwargs.get("alpha", 0.0),
+            alpha=kwargs.get("alpha", 0.7),
             recent_window=kwargs.get("recent_window", 32),
+            diversity_anchor_count=kwargs.get("diversity_anchor_count", 512),
+            structural_mode=kwargs.get("structural_mode", "query_top1"),
+            selection_mode=kwargs.get("selection_mode", "topk"),
+            rerank_anchor_count=kwargs.get("rerank_anchor_count", 128),
+            rerank_penalty=kwargs.get("rerank_penalty", 0.2),
+            layer_idx=layer_idx,
+            layer_score_memory=layer_score_memory,
         )
     raise ValueError(f"Unsupported KV eviction method: {method}")
 
